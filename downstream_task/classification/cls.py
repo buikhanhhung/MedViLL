@@ -15,10 +15,10 @@ from utils.utils import *
 
 def get_args(parser):
     parser.add_argument("--seed", type=int, default=123)
-    parser.add_argument("--batch_sz", type=int, default=20)
-    parser.add_argument("--max_epochs", type=int, default=10)
+    parser.add_argument("--batch_sz", type=int, default=5)
+    parser.add_argument("--max_epochs", type=int, default=5)
     parser.add_argument("--task_type", type=str, default="multilabel", choices=["multilabel", "classification"])
-    parser.add_argument("--n_workers", type=int, default=8)
+    parser.add_argument("--n_workers", type=int, default=0)
     parser.add_argument("--patience", type=int, default=10)
 
     now = datetime.now()
@@ -32,16 +32,16 @@ def get_args(parser):
     # save_name
     parser.add_argument("--save_name", type=str, default='mimic_par', help='file name to save combination of daset and loaddir name')
 
-    parser.add_argument("--loaddir", type=str, default='path/to/pre-trained_model')
+    parser.add_argument("--loaddir", type=str, default=r'C:\Users\GIGABYTE\Documents\PPTTPTDLTG\MedViLL\bar\par')
     parser.add_argument("--name", type=str, default="scenario_name")
 
 
-    parser.add_argument("--openi", type=bool, default=False)
-    parser.add_argument("--data_path", type=str, default='/home/data_storage/mimic-cxr/dataset/new_dset',
+    parser.add_argument("--openi", type=bool, default=True)
+    parser.add_argument("--data_path", type=str, default=r"C:\Users\GIGABYTE\Documents\PPTTPTDLTG\MedViLL",
                         help="dset path for training")
-    parser.add_argument("--Train_dset_name", type=str, default='Train_253.jsonl',
+    parser.add_argument("--Train_dset_name", type=str, default='Train_253_2.jsonl',
                         help="train dset for mimic")
-    parser.add_argument("--Valid_dset_name", type=str, default='Test_253.jsonl',
+    parser.add_argument("--Valid_dset_name", type=str, default='Test_253_2.jsonl',
                         help="valid dset for mimic")
 
     parser.add_argument("--embed_sz", type=int, default=768, choices=[768])
@@ -60,7 +60,7 @@ def get_args(parser):
     parser.add_argument("--freeze_img_all", type=str, default=True)
     parser.add_argument("--freeze_txt_all", type=str, default=True)
 
-    parser.add_argument("--glove_path", type=str, default="/path/to/glove_embeds/glove.840B.300d.txt")
+    parser.add_argument("--glove_path", type=str, default=r"C:\Users\GIGABYTE\Documents\PPTTPTDLTG\MedViLL\data\preprocessed\vqa_rad\home\mimic-cxr\dataset\data_RAD\glove\glove.6B.300d.txt")
     parser.add_argument("--gradient_accumulation_steps", type=int, default=1)
     parser.add_argument("--hidden", nargs="*", type=int, default=[])
 
@@ -171,9 +171,11 @@ def model_forward(model, args, criterion, batch, device):
     txt, segment, mask, img, tgt = batch
     model.to(device)
     if args.num_image_embeds > 0:
-        for param in model.module.enc.img_encoder.parameters():
+       # for param in model.module.enc.img_encoder.parameters():
+        for param in model.enc.img_encoder.parameters():
             param.requires_grad = args.freeze_img_all
-    for param in model.module.enc.encoder.parameters():
+   # for param in model.module.enc.encoder.parameters():
+    for param in model.enc.encoder.parameters():
         param.requires_grad = args.freeze_txt_all
 
     txt, img = txt.to(device), img.to(device)
@@ -206,7 +208,9 @@ def train(args):
     start_epoch, global_step, n_no_improve, best_metric = 0, 0, 0, -np.inf
 
     if os.path.exists(os.path.join(args.loaddir, "pytorch_model.bin")):
-        model.load_state_dict(torch.load(args.loaddir + "/pytorch_model.bin"), strict=False)
+        model_path = args.loaddir + "/pytorch_model.bin"
+        model.load_state_dict(torch.load(model_path, map_location=torch.device('cpu')), strict=False)
+        # model.load_state_dict(torch.load(args.loaddir + "/pytorch_model.bin"), strict=False)
 
         print("This would load the trained model, then fine-tune the model.")
 
@@ -229,8 +233,8 @@ def train(args):
 
     for i_epoch in range(start_epoch, args.max_epochs):
         train_losses = []
-        model.module.train()
-        # model.train()
+       # model.module.train()
+        model.train()
         optimizer.zero_grad()
 
         for batch in tqdm(train_loader, total=len(train_loader)):
@@ -273,12 +277,23 @@ def train(args):
         wr.writerow(result)
         f.close()
 
+        # save_checkpoint(
+        #     {
+        #         "epoch": i_epoch + 1,
+        #         "state_dict": model.state_dict(),
+        #         "optimizer": optimizer.state_dict(),
+        #         "scheduler": scheduler.state_dict(),
+        #         "n_no_improve": n_no_improve,
+        #         "best_metric": best_metric,
+        #     },
+        #     is_improvement,
+        #     args.savedir,
+        # )
+
         save_checkpoint(
             {
                 "epoch": i_epoch + 1,
                 "state_dict": model.state_dict(),
-                "optimizer": optimizer.state_dict(),
-                "scheduler": scheduler.state_dict(),
                 "n_no_improve": n_no_improve,
                 "best_metric": best_metric,
             },
@@ -351,7 +366,8 @@ def cli_main():
     print('data_path:', args.data_path)
     print('========================')
 
-    train(args)
+   # train(args)
+    test(args)
 
 
 if __name__ == "__main__":

@@ -46,10 +46,13 @@ class JsonlDataset(Dataset):
                 for w in sentence
             ]
         )
+        
+        
+        
         if self.args.task_type == "multilabel":
             label = torch.zeros(self.n_classes)
-            if self.data[index]["label"] == '':
-                self.data[index]["label"] = "'Others'"
+            if self.data[index]["label"] == "''":
+                self.data[index]["label"] = "'No Finding'"
             else:
                 pass  
             label[
@@ -60,8 +63,10 @@ class JsonlDataset(Dataset):
 
         image = None
         if self.data[index]["img"]:
-            image = Image.open(
-                os.path.join(self.data_dir, self.data[index]["img"]))
+            # image = Image.open(
+            #     os.path.join(self.data_dir, self.data[index]["img"]))
+            # ép ảnh thành 3 kênh RGB
+             image = Image.open(os.path.join(self.data_dir, self.data[index]["img"])).convert('RGB')
         else:
             image = Image.fromarray(128 * np.ones((256, 256, 3), dtype=np.uint8))
         image = self.transforms(image)
